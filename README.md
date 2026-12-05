@@ -2,16 +2,20 @@
 ### Design and Analysis of CMOS Inverter using the sky130 pdk and various open source tools
 ---
 
-___I got busy and development has halted for a while. I plan to continue and complete this repo and would also welcome any contribution from others as well. Stay tuned for the bash script to install the tools for analog design flow(xschem+sky130pdk+ngspice+magic+netgen), that is in priority for now. Also special thanks to [Rajdeep](https://www.linkedin.com/in/rajdeep-mazumder/) for mentioning this repository in his videos, now I have a responsibility to manage it better which I am really excited for!!.___
+___Good day everyone. I hope we're all doing good. So my mentor got me started on VLSI and he told me to get started from teh hello world of ASIC design which as many of uss know is the inverter. I started with teh work of [D_curs](https://github.com/D-curs-D/Inverter-design-and-analysis-using-sky130pdk) and decided to try things a bit dofferently from him. I'd also appreciate suggestions and commenst from any adn everyone even with how basic a project this is. Since this is merely an expansion on teh original repo, in teh spirit of engineering, I won't reinvent teh wheel and only change things that need to be changed.___
 
 ---
-This project has only one motive; that is to experiment with working of an inverter and understanding all the parameters involved with it. The design will utilise the models that are present under the __skywater 130nm pdk__ and various open source tools such as, __Xschem__, __NGSPICE__, __MAGIC__, __Netgen__, etc.
+This project has only one motive; that is to experiment with working of an inverter and understanding the parameters involved with it. The design will utilise the models that are present under the __skywater 130nm pdk__ and various open source tools such as, __Xschem__, __NGSPICE__, __MAGIC__, __Netgen__, etc.
 
-The whole process starts with analysis of _NMOS_ and _PMOS_ devices, specifically the 1.8v standard models available inside the pdk to determine a common working W/L ratio and also the gm, ron and similar values. After this we start with the design of a CMOS inverter that includes schematic, measurement of various parameters like delays, noise margin, risetime, falltime, etc. This part would also act as a case study on __SPICE__ where we use it's programming capabilities to better our abilities in measurements of aforementioned parameters. Then we will engage in the design a layout for our inverter in __magic layout editor__. Here, we will also explore the different layers available to the user and how we utilise them in a design and what it translates to in terms of a mask. Lastly, we compare the two netlists, that is the schematic and the layout one, which is popularly referred to as ___LVS___. If everything is hunky-dory, this project would then conclude. 
+The whole process starts with analysis of _NMOS_ and _PMOS_ devices, specifically the 1.8v standard models available inside the pdk to determine a common working W/L ratio. In the original repo, he derived values like ro, gm and go to get aspect ratios by matching the currents of the PMOS and NMOS. Instead of that, I used PSICE algorithms to determine the appropriate aspect ratio and I'll also explain why his ([D_curs](https://github.com/D-curs-D/Inverter-design-and-analysis-using-sky130pdk)) derived aspect ratio of 4 did not work in teh original repo. 
 
-I will try to keep updating it as often as possible, as this first project is a primary resource for me to practice analog design, with the open source toolchain and definitely to keep a documentation that is easily understandable by anyone who later tries to practice it the same way.
+After this we start with the design of a CMOS inverter that includes schematic, measurement of various parameters like delays, noise margin, risetime, falltime, etc. This part would also act as a case study on __SPICE__ where we use it's programming capabilities to better our abilities in measurements of aforementioned parameters with teh use of algorithms for efficiency. We will also try out different configuratiosn adn consider different forms and types of inverters from single stage to multistage and compare all of them with teh high density inverter provided in teh skywater PDK
 
-Let's get right into it. 
+Then we will engage in the design a layout for our inverter in __magic layout editor__. Here, we will also explore the different layers available to the user and how we utilise them in a design and what it translates to in terms of a mask. Lastly, we compare the two netlists, that is the schematic and the layout one, which is popularly referred to as ___LVS___. Looking back now, the original maker of teh repo did a lot of work. props to him.
+
+I will try to keep updating it as often as possible, as this first project is a primary resource for me to practice analog design, with the open source toolchain and definitely to keep a documentation that is easily understandable by anyone who later tries to practice it the same way. 
+
+Let's see hwo this goes.
 
 ![Inverter Design and Analysis](./Images/inverter_intro_picture.png)
 
@@ -19,8 +23,6 @@ Let's get right into it.
 
 ## Contents
 - [1. Tool and PDK Setup](#1-Tools-and-PDK-setup)
-  - [1.1 Tools Setup](#11-Tools-setup)
-  - [1.2 PDK Setup](#12-PDK-setup)
 - [2. Analysis of MOSFET models](#2-Analysis-of-MOSFET-models)
   - [2.1 General MOS analysis](#21-General-MOS-analysis)
   - [2.2 Strong 0 and Weak 1](#22-Strong-0-and-Weak-1)
@@ -33,96 +35,53 @@ Let's get right into it.
 
 ###### Section 1 has been referenced from [VSDOPEN21_BGR Readme file](https://github.com/D-curs-D/vsdopen2021_bgr/edit/main/README.md) Thanks [Kunal](https://github.com/kunalg123)!
 
-## 1. Tools and PDK setup
+## 1. Tools and PDK use
+### 1.1 Tool and environment 
+Unfortunately, I won't be explaining exactky how to setup the tools. You can look through teh original repo for how he installed his but I use IIC-OSIC-TOOLs on docker and use the GUI via my browser. My tool setup is pretty chaotic since I was scrmabling to get it installed but I encourage you to work out teh installation whichever is best for you, whether it be dual booting to get it working on linux or instaling like teh original repo. 
 
-### 1.1 Tools setup
-For the design and simulation of our Inverter.
-- Spice netlist simulation - [Ngspice](http://ngspice.sourceforge.net/)
-- Layout Design and DRC - [Magic](http://opencircuitdesign.com/magic/)
-- LVS - [Netgen](http://opencircuitdesign.com/netgen/)
-- Schematic Capture - [Xschem](http://repo.hu/projects/xschem/)
+I don't know any method to get teh tools on mac but i will look and i'd be open to anyone's suggestions.
 
-#### Make sure all the libraries that are necessary for all these below software are installed in your system. Also this would cost a lot of space as well so I suggest to get atleast 50GB of storage and atleast 8GB RAM.
-
-I have created a bash script to do that, use [this](./scripts/libs_Installer) file to install all the dependant libraries for the below software.
-I am in the process to create one script to install all the below, but that is for some other day. 
-
-#### 1.1.1 Ngspice 
-![image](https://user-images.githubusercontent.com/49194847/138070431-d95ce371-db3b-43a1-8dbe-fa85bff53625.png)
-
-[Ngspice](http://ngspice.sourceforge.net/devel.html) is the open source spice simulator for electric and electronic circuits. Ngspice is an open project, there is no closed group of developers.
-
-[Ngspice Reference Manual](http://ngspice.sourceforge.net/docs/ngspice-manual.pdf): Complete reference manual.
-
-**Steps to install Ngspice** - <br>
-___Don't use the version that comes with linux distribution, since it is dated and sometimes misses crucial updates___
-
-Follow [this](https://youtu.be/jXmmxO8WG8s?t=1032) video for __just the ngspice installation.__ DO NOT use this video to install xschem and skywater-pdk.<br>
-
-_The above video should be fine but if it does not work for you, Follow the instructions given inside the INSTALL and README file that comes inside the git clone of the repository of ngspice_
-
-#### 1.1.2 Magic
-![image](https://user-images.githubusercontent.com/49194847/138071384-a2c83ba4-3f9c-431a-98da-72dc2bba38e7.png)
-
- [Magic](http://opencircuitdesign.com/magic/) is a VLSI layout tool.
- 
-**Steps to install Magic** - 
- Follow the instructions on the [Opencircuitdesign](https://opencircuitdesign.com/magic/) Install section. I would suggest to use a couple options for the configuration file.
- 
-#### 1.1.3 Netgen
-![image](https://user-images.githubusercontent.com/49194847/138073573-a819cc67-7643-4ecf-983d-454d99ec5443.png)
-
-[Netgen](http://opencircuitdesign.com/netgen/) is a tool for comparing netlists, a process known as LVS, which stands for "Layout vs. Schematic". This is an important step in the integrated circuit design flow, ensuring that the geometry that has been laid out matches the expected circuit.
-
-**Steps to install Netgen** - Open the terminal and type the following to insatll Netgen.
-```
-$  git clone git://opencircuitdesign.com/netgen
-$  cd netgen
-$  ./configure
-$  sudo make
-$  sudo make install 
-```
-#### 1.1.4 Xschem
-![image](https://user-images.githubusercontent.com/43693407/143311382-8cd3c1c9-dd07-4179-892d-52e9cf71e5a7.png)
-
-[Xschem](http://repo.hu/projects/xschem/xschem_man/xschem_man.html) is a schematic capture program that allows to interactively enter an electronic circuit using a graphical and easy to use interface. When the schematic has been created a circuit netlist can be generated for simulation.
-
-**Steps to install Xschem**
-Follow the instructions given [here](http://repo.hu/projects/xschem/xschem_man/install_xschem.html).
-
-### 1.2 PDK setup
-
-A process design kit (PDK) is a set of files used within the semiconductor industry to model a fabrication process for the design tools used to design an integrated circuit. The PDK is created by the foundry defining a certain technology variation for their processes. It is then passed to their customers to use in the design process.
-
-The PDK we are going to use for this BGR is Google Skywater-130 (130 nm) PDK.
-![image](https://user-images.githubusercontent.com/49194847/138075630-d1bdacac-d37b-45d3-88b5-80f118af37cd.png)
-
-**Steps to download PDK** - Open the terminal and type the following to download sky130 PDK.
-```
-$  git clone https://github.com/RTimothyEdwards/open_pdks.git
-$  cd open_pdks
-$  ./configure [options]
-$  make
-$  [sudo] make install
-```
-
-**You should follow the instructions given at [this](http://opencircuitdesign.com/open_pdks/index.html) link**
----
 
 ## 2. Analysis of MOSFET models
 
 ### 2.1 General MOS Analysis
 
-In this section I start with our analysis of MOSFET models present in sky130 pdk. I would be using the 1.8v transistor models, but you can definitely use and experiment with other ones present there. below is the schematic I created in **Xschem**.
+In this section I start with our analysis of MOSFET models present in sky130 pdk. I would be using the 1.8v transistor models, but you can definitely use and experiment with other ones present there. below is the schematic I created in **Xschem**. I will also be providing some commentary here since a lot of things confused me here at first. 
 
 ___highly recommended to check out the tutorials of xschem [here](http://repo.hu/projects/xschem/xschem_man/xschem_man.html) and ngspice [here](http://ngspice.sourceforge.net/docs/ngspice-manual.pdf)___
 
-![NMOS CHAR SCHEMATIC](./Images/nfet_for_vgs_vs_ids.png)
+![NMOS CHAR SCHEMATIC](./Images/NMOS_test/NMOS_schem.png)
+
+You can also use a single code_shown file and like me save it all as a .raw in a specific directory like I did.
+
+```
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.dc vgs 0 1.8 0.01 vds 0 1.8 0.2
+.save all
+
+.control
+run
+let id = -i(vds)
+*The negative sign is so we can see the current in the positive x region
+write /foss/designs/wave_data/nmos_test.raw 
+* You can also change the directory it's saved to
+
+plot id
+*Loading teh saved vector adn plotting it directly to gaw usually doesn't render well unless I tweak the code a lot so I just plot it using ngspice
+* Plus ngspice just looks better
+.endc
+```
+
+With this code, you'll see it immediately plotted and have it saved so you can view it later with gaw or any application of your choice
 
 The components used are:<br>
 ```nfet_01v8.sym``` - from xschem_sky130 library<br>
 ```vsource.sym``` - from xschem devices library<br>
 ```code_shown.sym``` - from xschem devices library<br>
+```lab_pin``` - from the xschem devices library<br>
+```gnd``` - from the xschem devices library<br>
+
+The Vgs lab_pin is not exactly important but teh Vds is since that's what we use to label teh line of our Id current.
 
 I used the above to plot the basic characteristic plots for an NMOS Transistor, That is ___Ids vs Vds___ and ___Ids vs Vgs___. To do that, just save the above circuit with the above mentioned specifications and component placement. After this just hit __Netlist__ then __Simulate__. ___ngspice___ would pop up and start doing the simulation based calculations. It will take time as all the libraries need to be called and attached to the simulation spice engine. Once that is done, you need to write a couple commands in the ngspice terminal:<br><br>
 ```display``` - This would display all the vectors available for plotting and printing.<br>
@@ -131,35 +90,80 @@ _after this choose a plot by typing '''setplot <plot_name>'''. for example '''se
 ```plot``` - to choose the vector to plot.<br>
 _example : plot -vds#branch_<br><br>
 
-Then you must see the plot below you, if you did a DC sweep on the __VGS__ source for different values of __VDS__:<br>
-![Ids vs Vgs](./Images/nfet_Ids_vs_Vgs.png)<br><br>
+Then you see the plot below, if you did a DC sweep on the __VGS__ source for different values of __VDS__:<br>
+![Ids vs Vgs](./Images/NMOS_test/Id_vs_Vgs_Vds.png)<br><br>
 
-This definitely shows us that the threshold value is between __600mV to 700mV__ and I think I will be using ___650mV___ for my future calculations.
+This definitely shows us that the threshold value is between __600mV to 700mV__ and we will be using ___650mV___ for future calculations.
 Similarly, when I sweep __VDS__ source for different values of __VGS__, I get the below plot:<br>
 
-![Ids vs Vds](./Images/nfet_Ids_vs_Vds.png)<br><br>
+![Ids vs Vds](./Images/NMOS_test/Id_vs_Vds_Vgs.png)<br><br>
 
-Now the above two definitely looks like what the characteristics curves should, but now we need to choose a particular curve that we would do further analysis on.
+The code_shown to achieve this is: <br>
 
-I also did plot gm and go(or ro) values for the above mosfet. This would be crucial as we can obtain a lot of parameters from these values. Both of these below are for the general dc sweep we did above. 
-![gm](./Images/nfet_gds.png)<br>
-![go](./Images/nfet_go.png)<br>
+```
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.dc vds 0 1.8 0.01 vgs 0 1.8 0.2
+.save all
 
-Since I am making an inverter, let's choose the highest value avialable for the Vds, that is __1.8V__. So to do that, we just change the value of Vds source to 1.8 and then hit netlist, then simulate to simulate the circuit.<br>
-![Ids vs Vgs for Vds = 1.8](./Images/nfet_ids_vs_Vgs_Vds18.png)
+.control
+run
+let id = -i(vds)
+write /foss/designs/repo/nmos/Id_vs_Vds_Vgs.raw
+* The negative sign is so we can see the current in the positive x region
+plot id
+.endc
+```
 
-This above plot also tells us the value of current at this value of __Vgs__ which is around __320uA__. Next step is to calculate the __Gm__, that is the transconductance parameter. To do that we simple type the commands as shown in the console in the left hand side. The ```deriv()``` function takes the derivative with respect to the independent variable present at the current simulation. From the definition of __Gm__ we are aware that it is ___dIds/dVds___. Hence, I did the same to plot the __Gm__ of this nfet. After this I measured the value at 1.8V.<br>
-___Information on how to use the meas command can be found at [ngspice manual](http://ngspice.sourceforge.net/docs/ngspice-manual.pdf) !___ <br><br>
-![Gm for nfet_1v8](./Images/nfet_Gm_at_Vds018.png)
+Now the above two definitely looks like what the characteristics curves should, but now we need to choose a particular curve that we would do further analysis on. Since we're working with FETs that have a max of 1.8V, we'll go with the 1.8V curve. To do that, we just change the value of Vds source to 1.8 and then hit netlist, then simulate to simulate the circuit.<br>
 
-Similaraly I did the same for ___Ids vs Vds___ and also used that to find ___rds___
-![Vds plot](./Images/nfet_ids_vs_Vds_Vgs18.png)
-![Rds plot](./Images/nfet_rds_Vgs18.png)<br><br>
+![Ids vs Vgs for Vds = 1.8](./Images/NMOS_test/Id_vs_Vgs.png)
 
-Hence, we now have all our important values we needed. Same can be done for a ___PMOS___. Motive is same, but expecially to extract the value of Aspect ratio for which the current is the same in both NMOS and PMOS. I have done some experimentation and found that at __W/L of PMOS__ = __4 * (Aspect ratio of NMOS)__, the current value is pretty close. So, we found the NMOS had a current of __317 microamps__ while PMOS has the current of __322 microamps__ (both at |Vgs| = 1.8V). SO like 5 microamps apart. (NOT BAD!!) <br><br>
+The code for this plot is shown below:
+```
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.dc vgs 0 1.8 0.01
+.save all
+
+.control
+run
+let id = -i(vds)
+write /foss/designs/repo/container/nmos/Id_vs_Vgs.raw
+plot id
+.endc
+```
+
+
+Below is a plot fo __Id__ vs __Vds__ characteristic of the NMOS.
+![Vds plot](/Images/NMOS_test/Id_vs_Vds.png)
+
+The code for this is:
+```
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.dc vds 0 1.8 0.01
+.save all
+
+.control
+run
+let id = -i(vds)
+write /foss/designs/repo/container/nmos/Id_vs_Vgs.raw
+plot id
+.endc
+```
+
+
+The original repo author also derived other graphs such as ro and gm plots which are helpful to visualise the characteristics of a mosfet but would ultimately not be important in our design of a typical digital inverter. Nevertheless, it wouldn't do any harm to look at them. Feel free to go through teh procedure, code adn plots for getting teh gm and ro plots ![here](./others)
+
+
+At this point, teh original author used values he obtained from the various characteristics plots of teh NMOS he had gotten to estimate an ideal current of 317 microamps to achieve a threshold voltage of 0.9V to maximise noise margins for teh NMOS. he then changed and experimented with the width of a PMOS to see what aspect ratio would source the same amount of current that the NMOS would sink and got an aspect ratio of 4:1 to get a deviation of 5 microamps apart. Pretty decent.
+
+It however did not work because in testing teh two switches independently, he did not prempt teh dynamic interactions, switching ability and unique behaviour of the two. 
+
+With that in mind. I built the inverter in its entirety and use a SPICE algorithm to test for the best aspect ratio in steps and have it displayed in teh ngspice terminal as well as plotted to view teh dynamic behaviour.
+
+
+All teh above tests can also be done with a PMOS and with the exact same code except for the inversion of i(vds). We assign it to id straight instead of -i(vds). 
+
 ![pfet test bench](./Images/pfet_test_ckt.png)<br>
-![Vds vs Ids for pfet](./Images/pfet_Ids_vs_Vds_for_Vsg018.png)<br><br>
-___The last one might be the most important one for an Inverter design___<br><br>
 
 
 ### 2.2 Strong 0 and Weak 1
