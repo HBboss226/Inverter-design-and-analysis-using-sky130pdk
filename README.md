@@ -167,17 +167,45 @@ All teh above tests can also be done with a PMOS and with the exact same code ex
 
 
 ### 2.2 Strong 0 and Weak 1
-What does the above mean? Look at the graph below,<br><br>
-![NMOS as inverter](./Images/nmos_as_inverter.png)<br>
-![NMOS weak Zero](./Images/nmos_tran_inverter.png)<br><br>
+To explain what the title means, look at teh grpah below,<br><br>
+![NMOS as inverter](./Images/sw/s0w1.png)<br>
 
+You can see that, when a square wave is applied to the input of NMOS, when it is __LOW(0V)__, the output goes to __HIGH(1.8V)__. But when the input is __HIGH(1.8V)__, the output goes to a value that is much larger than 0V. This is due to the fact that when Vgs is 1.8V, the NMOS is in linear region. This is where the MOSFET acts as a voltage controlled resistor (and for our uses, that is very bad). At this point, the output is connected to a Voltage Divider Configuration. That is the output takes the value which is defined by the voltage across the dynamic resistance of the mosfet. Hence, ___NMOS is able to transmit STRONG 0, but not a STRONG 1. So NMOS is Strong 0 but a Weak 1___<br><br>
 
-You can see that, when a square wave is applied to the input of NMOS, when it is __LOW(0V)__, the output goes to __HIGH(1.8V)__. But when the input is __HIGH(1.8V)__, the output goes to a value that is much larger than 0V. This is due to the fact that when Vgs is 1.8V, the NMOS is in linear region. This is where the MOSFET acts as a voltage controlled resistor. At this point, the output is connected to a Voltage Divider Configuration. That is the output takes the value which is defined by the voltage across the resistance of the mosfet. Hence, ___NMOS is able to transmit STRONG 0, but not a STRONG 1. So NMOS is Strong 0 but a Weak 1___<br><br>
+The schematic to set this up is shown below:
+![NMOS weak Zero](./Images/sw/s0w1sch.png)<br><br>
 
+Worry not, teh reason for this setup will be explain in the CMOS section.
+
+And teh code for it is:
+```
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.tran 100ps 12ns
+.save all
+.control
+run
+write /foss/designs/repo/container/nmos/s0w1.raw
+plot vout vin
+.endc
+```
 ### 2.3 Weak 0 and Strong 1
-Again, some plots will clear the idea<br><br>
-![PMOS as inverter](./Images/pmos_as_inverter.png)<br>
-![PMOS weak One](./Images/pmos_tran_inverter.png)<br><br>
+The case is very similar with teh pmos<br><br>
+![PMOS as inverter](./Images/sw/s1w0sch.png)<br>
+
+Here, I actually tested two different PMOS to show how weak the PMOS is at driving current as opposed to teh NMOS. As you can see from teh diagram below where the red is the input. Teh blue line which is the output from teh PMOS with a width of 1 has a much weaker drive than the range line which has a width of 4. Of course, drivings trength is not all that matters in an inverter as it would also unnecessarily consume power when it is not needed. But from this, we can see that to mirrro the same strength that teh NMOS has, we owuld need a wider PMOS. <br>
+
+![PMOS weak One](./Images/sw/s1w0.png)<br><br>
+
+```
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.tran 100ps 12ns
+.save all
+.control
+run
+write /foss/designs/repo/container/nmos/s1w0.raw
+plot vin vo_1 vo_4
+.endc
+```
 
 The reasoning is the same as the previous section<br><br>
 
@@ -188,24 +216,22 @@ ___Hence, neither NMOS nor PMOS would make a great inverter on their own. So a p
 ## 3. CMOS Inverter Design and Analysis
 ### 3.1 Why CMOS Circuits
 
-An interesting obseration was made in the previous section, where we realised that neither NMOS nor PMOS can be used for design that can produce either values, HIGH and LOW. But another thing that is worth notice is how they complement each other. This is what gave rise to an idea of attaching them together. Since, __PMOS__ is a __Strong 1__, we put it between VDD and Vout and __NMOS__ being a __STRONG 0__, it is placed between Vout and GND. This way, either can act as a load to the other transistor, since __both are never ON together__ (Are they?). The configuration looks like what we have below. This is referred to as __Complimentary Metal Oxide Semiconductor__(CMOS) Configuration and it also represents the simplest circuit known as the __CMOS Inverter__.<br><br>
-![CMOS Inverter](./Images/CMOS_Inverter_Schematic.png)<br>
+An interesting obseration was made in the previous section, where we realised that neither NMOS nor PMOS can be used for design that can produce either values, HIGH and LOW. But another thing that is worth notice is how they complement each other. This is what gave rise to an idea of attaching them together. Since, __PMOS__ is a __Strong 1__, we put it between VDD and Vout and __NMOS__ being a __STRONG 0__, it is placed between Vout and GND. This way, either can act as a load to the other transistor, since __both are never ON together__ (At least under regular conditions). The configuration looks like what we have below. This is referred to as __Complimentary Metal Oxide Semiconductor__(CMOS) Configuration and it also represents the simplest circuit known as the __CMOS Inverter__.<br><br>
+![CMOS Inverter](./Images/cmos/cmossch.png)<br>
 
-CMOS Circuits generally consists of a network split into two parts, Upper one referred to as a __pull up network__ and the lower half as a __pull down network__. The former consists of P-channel MOSFETs and later N-Channel MOSFETs. Reason is simple. As one transistor is one, another is off. This eliminates the issue of an resistive path to the ground and hence, no voltage division occurs(At least not a significant one). This way, one can easily achieve a Strong High and a Strong LOW from the same network. __PULL UP__ is what offers a low resistance path to the VDD and __PULL DOWN__ is what offers a low resistance path the GND.
+It is also the reason for teh configuration of out strong and weak 0 and 1 tests. Looking at teh test circuits, we use a capacitor to simulate the load that the inverter is driving (simulating the next transistor that the inverter is most typically driving). When testing the NMOS, we simulate the PMOS exactly how we want it, which is a pull-up resistor that pulls the output (the voltage across the capacitor) high when the NMOs is off and in teh strong zero weak one test, we switched the positioning and let the resistor be teh pull down resistor when teh PMOS is off.
 
-![pun_pdn](https://user-images.githubusercontent.com/43693407/143431624-72bece76-3d5a-41fd-bca7-d21beaecd977.gif)<br>
+As you might have guessed, the CMOS invertere is split into two parts, the upper one referred to as a __pull up network__ and the lower half as a __pull down network__. The former consists of P-channel MOSFETs and later N-Channel MOSFETs. Reason is simple. As one transistor is one, another is off. This eliminates the issue of an resistive path to the ground and hence, no voltage division occurs(At least not a significant one). This way, one can easily achieve a Strong High and a Strong LOW from the same network. __PULL UP__ is what offers a low resistance path to the VDD and __PULL DOWN__ is what offers a low resistance path the GND.
+
+![pun_pdn](./Images/cmos/pun_pdn.png)<br>
 
 ### 3.2 CMOS Inverter Analysis Pre-Layout
 
 Before, I start with the CMOS inverter,  I believe it is worth mentioning what an Inverter is. Inverter is something that inverts. In electronics it is very popularly explained as something that performs the __NOT__ logic, that is complements the input. So a __HIGH(1.8V)__ becomes __LOW(0V)__ and vice versa. Ideally, the output follows the input and there is no delay or propogation issues of the circuit. But in reality, an inverter can be a real piece of work. It can have serveral isseus like how fast can it react to the changes in the input, how much load can it tolerate before it's output breaks and so many more including noise, bandwidth, etc.
 
-All these parameters are what will always plague any analog design or design with transistor in general. Hence, with inverter many like to explore them all. So it justifies why Inverter is referred to as ___Hello World! of transistor level design___. Atleast, I say that :rofl:. So in this section that took me aeons to reach to, we finally start with all the important analysis and parameters to be evaluated for an Inverter. I first start with a schematic diagram, then I evaluate all the parameters, that is, measuring them, experimentin with them and reaching a conclusive value and Finally reach a schematic circuit that is capable of things we lay down at the beginning.
+All these parameters are what will always plague any analog design or design with transistor in general. Hence, with inverter many like to explore them all. So it justifies why Inverter is referred to as ___Hello World! of transistor level design___. And yes, everyone calls it that now. So in this section that took me aeons to reach to, we finally start with all the important analysis and parameters to be evaluated for an Inverter. I first start with a schematic diagram, then I evaluate all the parameters, that is, measuring them, experimentin with them and reaching a conclusive value and Finally reach a schematic circuit that is capable of things we lay down at the beginning.
 
-So I designed a Schematic of the Inverter, where the whole thing is based on what we determined earlier. I have chosen __(W/L) of PMOS = 4 times (W/L) of NMOS__ and __(W/L) of NMOS is 1/0.30 in microns__. I also designed a symbol of it, so that we can utilise that for further schematic creation.<br><br>
-![cmos_inverter_schematic](./Images/CMOS_inv_sch_and_sym.png)<br>
-
-A lot of calculations will now start from this point. Similar to how we analysed for MOSFETs individually. Also from now on, ___(W/L)___ would be mentioned as ___S___ or ___Aspect Ratio___ Simply. We would use the following testbecnch for future analysis.(Transient and DC)<br>
-![cmos_inv_tb](./Images/cmos_inv_tb.png)<br>
+The general design and arrangement of teh inverter has alrady been shown. The real work comes with our algorithmic estimation of the ratio of well, aspect ratios between teh two mosfets.
 
 #### 3.2.1 DC Analysis and Important design parameters
 
